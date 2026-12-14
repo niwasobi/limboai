@@ -29,6 +29,7 @@
 #ifdef LIMBOAI_MODULE
 #include "core/templates/hash_map.h"
 #include "core/templates/hash_set.h"
+#include "editor/docks/editor_dock.h"
 #include "editor/editor_undo_redo_manager.h"
 #include "editor/gui/editor_spin_slider.h"
 #include "editor/plugins/editor_plugin.h"
@@ -48,6 +49,7 @@
 
 #ifdef LIMBOAI_GDEXTENSION
 #include <godot_cpp/classes/config_file.hpp>
+#include <godot_cpp/classes/editor_dock.hpp>
 #include <godot_cpp/classes/editor_plugin.hpp>
 #include <godot_cpp/classes/editor_spin_slider.hpp>
 #include <godot_cpp/classes/editor_undo_redo_manager.hpp>
@@ -200,6 +202,7 @@ private:
 	void _new_bt();
 	void _save_bt(const Ref<BehaviorTree> &p_bt, const String &p_path);
 	void _save_current_bt(const String &p_path);
+	Ref<BehaviorTree> _load_bt_resource(const String &p_path);
 	void _load_bt(const String &p_path);
 	void _update_task_tree(const Ref<BehaviorTree> &p_bt, const Ref<BTTask> &p_specific_task = nullptr);
 	void _disable_editing();
@@ -258,7 +261,7 @@ protected:
 	static void _bind_methods();
 
 public:
-	void set_plugin(EditorPlugin *p_plugin) { plugin = p_plugin; };
+	void set_plugin(EditorPlugin *p_plugin) { plugin = p_plugin; }
 	void edit_bt(const Ref<BehaviorTree> &p_behavior_tree, bool p_force_refresh = false);
 	Ref<BlackboardPlan> get_edited_blackboard_plan();
 	void set_window_layout(const Ref<ConfigFile> &p_configuration);
@@ -278,7 +281,8 @@ class LimboAIEditorPlugin : public EditorPlugin {
 	GDCLASS(LimboAIEditorPlugin, EditorPlugin);
 
 private:
-	LimboAIEditor *limbo_ai_editor;
+	LimboAIEditor *limbo_ai_editor = nullptr;
+	EditorDock *limbo_ai_dock = nullptr;
 	Ref<LimboDebuggerPlugin> debugger_plugin;
 	Ref<EditorInspectorPluginBBPlan> plan_plugin;
 	Ref<EditorInspectorPluginVariableName> var_plugin;
@@ -291,9 +295,6 @@ protected:
 
 public:
 #ifdef LIMBOAI_MODULE
-	bool has_main_screen() const override { return true; }
-
-	virtual String get_plugin_name() const override { return "LimboAI"; }
 	virtual void make_visible(bool p_visible) override;
 	virtual void edit(Object *p_object) override;
 	virtual bool handles(Object *p_object) const override;
@@ -302,20 +303,13 @@ public:
 	virtual void save_external_data() override;
 
 #elif LIMBOAI_GDEXTENSION
-	bool _has_main_screen() const override { return true; }
-
-	virtual String _get_plugin_name() const override { return "LimboAI"; }
 	virtual void _make_visible(bool p_visible) override;
 	virtual void _edit(Object *p_object) override;
 	virtual bool _handles(Object *p_object) const override;
-	virtual Ref<Texture2D> _get_plugin_icon() const override;
 	virtual void _set_window_layout(const Ref<ConfigFile> &p_configuration) override;
 	virtual void _get_window_layout(const Ref<ConfigFile> &p_configuration) override;
 	virtual void _save_external_data() override;
 #endif // LIMBOAI_MODULE & LIMBOAI_GDEXTENSION
-
-	LimboAIEditorPlugin();
-	~LimboAIEditorPlugin();
 };
 
 #endif // LIMBO_AI_EDITOR_PLUGIN_H

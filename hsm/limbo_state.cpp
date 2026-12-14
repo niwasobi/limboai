@@ -12,6 +12,7 @@
 #include "limbo_state.h"
 
 #include "../compat/limbo_compat.h"
+#include "limbo_hsm.h"
 
 #ifdef LIMBOAI_MODULE
 #include "core/config/engine.h"
@@ -73,12 +74,19 @@ LimboState *LimboState::get_root() const {
 	return const_cast<LimboState *>(Object::cast_to<LimboState>(state));
 }
 
+bool LimboState::is_root() const {
+	return !(get_parent() && IS_CLASS(get_parent(), LimboHSM));
+}
+
 LimboState *LimboState::named(const String &p_name) {
 	set_name(p_name);
 	return this;
 }
 
 void LimboState::_enter() {
+	if (active) {
+		return;
+	}
 	active = true;
 	GDVIRTUAL_CALL(_enter);
 	emit_signal(LW_NAME(entered));

@@ -49,6 +49,7 @@
 
 #ifdef LIMBOAI_GDEXTENSION
 #include "godot_cpp/variant/dictionary.hpp"
+
 #include <godot_cpp/classes/button_group.hpp>
 #include <godot_cpp/classes/config_file.hpp>
 #include <godot_cpp/classes/dir_access.hpp>
@@ -262,17 +263,19 @@ void LimboAIEditor::_save_current_bt(const String &p_path) {
 	_save_bt(task_tree->get_bt(), p_path);
 }
 
-void LimboAIEditor::_load_bt(const String &p_path) {
-	ERR_FAIL_COND_MSG(p_path.is_empty(), "Empty p_path");
+Ref<BehaviorTree> LimboAIEditor::_load_bt_resource(const String &p_path) {
+	ERR_FAIL_COND_V_MSG(p_path.is_empty(), Ref<BehaviorTree>(), "Empty p_path");
 	Ref<BehaviorTree> bt = RESOURCE_LOAD(p_path, "BehaviorTree");
-	ERR_FAIL_COND(!bt.is_valid());
+	ERR_FAIL_COND_V(bt.is_null(), Ref<BehaviorTree>());
 	if (bt->get_blackboard_plan().is_null()) {
 		bt->set_blackboard_plan(memnew(BlackboardPlan));
 	}
-	// if (history.find(bt) != -1) {
-	// 	history.erase(bt);
-	// 	history.push_back(bt);
-	// }
+	return bt;
+}
+
+void LimboAIEditor::_load_bt(const String &p_path) {
+	Ref<BehaviorTree> bt = _load_bt_resource(p_path);
+	ERR_FAIL_COND(bt.is_null());
 
 	EditorInterface::get_singleton()->edit_resource(bt);
 }
@@ -362,7 +365,10 @@ void LimboAIEditor::set_window_layout(const Ref<ConfigFile> &p_configuration) {
 	for (int i = 0; i < open_bts.size(); i++) {
 		String path = open_bts[i];
 		if (FILE_EXISTS(path)) {
-			_load_bt(path);
+			Ref<BehaviorTree> bt = _load_bt_resource(path);
+			if (bt.is_valid()) {
+				edit_bt(bt);
+			}
 		}
 	}
 
@@ -1951,6 +1957,21 @@ void LimboAIEditorPlugin::_notification(int p_notification) {
 				EDITOR_SETTINGS()->set_setting("interface/inspector/resources_to_open_in_new_inspector", open_in_new_inspector);
 			}
 
+			// Create and add the main screen dock.
+			if (limbo_ai_dock == nullptr) {
+				limbo_ai_editor = memnew(LimboAIEditor);
+				limbo_ai_editor->set_plugin(this);
+
+				limbo_ai_dock = memnew(EditorDock);
+				limbo_ai_dock->set_title("LimboAI");
+				limbo_ai_dock->set_dock_icon(LimboUtility::get_singleton()->get_task_icon("LimboAI"));
+				limbo_ai_dock->set_default_slot(EditorDock::DOCK_SLOT_MAIN_SCREEN);
+				limbo_ai_dock->set_available_layouts(EditorDock::DOCK_LAYOUT_MAIN_SCREEN | EditorDock::DOCK_LAYOUT_FLOATING);
+				limbo_ai_dock->set_custom_minimum_size(Size2(800, 600) * EDSCALE);
+				limbo_ai_dock->add_child(limbo_ai_editor);
+				add_dock(limbo_ai_dock);
+			}
+
 			debugger_plugin = memnew(LimboDebuggerPlugin);
 			add_debugger_plugin(debugger_plugin);
 
@@ -1983,7 +2004,10 @@ void LimboAIEditorPlugin::make_visible(bool p_visible) {
 #elif LIMBOAI_GDEXTENSION
 void LimboAIEditorPlugin::_make_visible(bool p_visible) {
 #endif
-	limbo_ai_editor->set_visible(p_visible);
+
+	if (p_visible && limbo_ai_dock != nullptr) {
+		limbo_ai_dock->make_visible();
+	}
 }
 
 #ifdef LIMBOAI_MODULE
@@ -2030,23 +2054,6 @@ void LimboAIEditorPlugin::save_external_data() {
 void LimboAIEditorPlugin::_save_external_data() {
 #endif
 	limbo_ai_editor->save_all(true);
-}
-
-#ifdef LIMBOAI_GDEXTENSION
-Ref<Texture2D> LimboAIEditorPlugin::_get_plugin_icon() const {
-	return LimboUtility::get_singleton()->get_task_icon("LimboAI");
-}
-#endif // LIMBOAI_GDEXTENSION
-
-LimboAIEditorPlugin::LimboAIEditorPlugin() {
-	limbo_ai_editor = memnew(LimboAIEditor());
-	limbo_ai_editor->set_v_size_flags(Control::SIZE_EXPAND_FILL);
-	EditorInterface::get_singleton()->get_editor_main_screen()->add_child(limbo_ai_editor);
-	limbo_ai_editor->hide();
-	limbo_ai_editor->set_plugin(this);
-}
-
-LimboAIEditorPlugin::~LimboAIEditorPlugin() {
 }
 
 #endif // ! TOOLS_ENABLED
